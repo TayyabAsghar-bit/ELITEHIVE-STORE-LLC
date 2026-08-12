@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://images.unsplash.com" />
+    <link rel="dns-prefetch" href="https://images.unsplash.com" />
+    <title>ELITEHIVE STORE</title>
+    <script>
+      (function() {
+        if (typeof window !== 'undefined') {
+          if (typeof window.global === 'undefined') {
+            window.global = window;
+          }
+          try {
+            var nativeFetch = window.fetch;
+            var fetchVal = function() {
+              return nativeFetch ? nativeFetch.apply(window, arguments) : Promise.reject(new Error('Fetch not available'));
+            };
+            Object.defineProperty(window, 'fetch', {
+              configurable: true,
+              enumerable: true,
+              get: function() {
+                return fetchVal;
+              },
+              set: function(val) {
+                fetchVal = val;
+              }
+            });
+          } catch (e) {
+            console.warn('Fetch wrapper error:', e);
+          }
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

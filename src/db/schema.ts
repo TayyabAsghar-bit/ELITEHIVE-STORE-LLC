@@ -1,0 +1,202 @@
+/**
+ * ELITEHIVE STORE - RELATIONAL DATABASE SCHEMA DEFINITIONS
+ * Compatible with PostgreSQL & Cloud SQL
+ */
+
+export const SQL_SCHEMA_DDL = `
+-- 1. CATEGORIES TABLE
+CREATE TABLE IF NOT EXISTS categories (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  slug VARCHAR(255) UNIQUE NOT NULL,
+  description TEXT,
+  image_url TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. PRODUCTS TABLE
+CREATE TABLE IF NOT EXISTS products (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  slug VARCHAR(255) UNIQUE NOT NULL,
+  description TEXT NOT NULL,
+  short_description TEXT NOT NULL,
+  price NUMERIC(10, 2) NOT NULL,
+  compare_at_price NUMERIC(10, 2),
+  currency VARCHAR(10) DEFAULT 'USD',
+  sku VARCHAR(100) UNIQUE NOT NULL,
+  category_id VARCHAR(64) REFERENCES categories(id) ON DELETE SET NULL,
+  category_name VARCHAR(100) NOT NULL,
+  brand VARCHAR(100) DEFAULT 'EliteHive',
+  images JSONB NOT NULL DEFAULT '[]'::jsonb,
+  rating NUMERIC(3, 2) DEFAULT 5.0,
+  review_count INT DEFAULT 0,
+  stock INT NOT NULL DEFAULT 0,
+  status VARCHAR(20) DEFAULT 'active',
+  features JSONB NOT NULL DEFAULT '[]'::jsonb,
+  specifications JSONB NOT NULL DEFAULT '{}'::jsonb,
+  shipping_information TEXT,
+  return_information TEXT,
+  seo_meta JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 3. PRODUCT VARIANTS TABLE
+CREATE TABLE IF NOT EXISTS product_variants (
+  id VARCHAR(64) PRIMARY KEY,
+  product_id VARCHAR(64) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  name VARCHAR(255) NOT NULL,
+  sku VARCHAR(100) NOT NULL,
+  price NUMERIC(10, 2) NOT NULL,
+  compare_at_price NUMERIC(10, 2),
+  stock INT NOT NULL DEFAULT 0,
+  image_url TEXT,
+  options JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 4. INVENTORY TABLE
+CREATE TABLE IF NOT EXISTS inventory (
+  id VARCHAR(64) PRIMARY KEY,
+  product_id VARCHAR(64) UNIQUE NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  total_stock INT NOT NULL DEFAULT 0,
+  reserved_stock INT NOT NULL DEFAULT 0,
+  available_stock INT GENERATED ALWAYS AS (GREATEST(0, total_stock - reserved_stock)) STORED,
+  min_threshold INT DEFAULT 5,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 5. CUSTOMERS TABLE
+CREATE TABLE IF NOT EXISTS customers (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  phone VARCHAR(50),
+  password_hash TEXT,
+  wishlist JSONB DEFAULT '[]'::jsonb,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 6. ADDRESSES TABLE
+CREATE TABLE IF NOT EXISTS addresses (
+  id VARCHAR(64) PRIMARY KEY,
+  customer_id VARCHAR(64) REFERENCES customers(id) ON DELETE CASCADE,
+  full_name VARCHAR(255) NOT NULL,
+  address_line1 TEXT NOT NULL,
+  address_line2 TEXT,
+  city VARCHAR(100) NOT NULL,
+  state VARCHAR(100) NOT NULL,
+  postal_code VARCHAR(20) NOT NULL,
+  country VARCHAR(100) NOT NULL,
+  phone VARCHAR(50) NOT NULL,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 7. ORDERS TABLE
+CREATE TABLE IF NOT EXISTS orders (
+  id VARCHAR(64) PRIMARY KEY,
+  customer_id VARCHAR(64) REFERENCES customers(id) ON DELETE SET NULL,
+  customer_email VARCHAR(255) NOT NULL,
+  customer_name VARCHAR(255) NOT NULL,
+  customer_phone VARCHAR(50) NOT NULL,
+  shipping_address JSONB NOT NULL,
+  billing_address JSONB,
+  subtotal NUMERIC(10, 2) NOT NULL,
+  discount NUMERIC(10, 2) DEFAULT 0.00,
+  shipping_fee NUMERIC(10, 2) DEFAULT 0.00,
+  tax NUMERIC(10, 2) DEFAULT 0.00,
+  total NUMERIC(10, 2) NOT NULL,
+  promo_code_applied VARCHAR(50),
+  payment_method VARCHAR(50) NOT NULL,
+  payment_status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+  fulfillment_status VARCHAR(50) NOT NULL DEFAULT 'Placed',
+  tracking_number VARCHAR(100),
+  carrier VARCHAR(100),
+  estimated_delivery VARCHAR(100),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 8. ORDER ITEMS TABLE
+CREATE TABLE IF NOT EXISTS order_items (
+  id VARCHAR(64) PRIMARY KEY,
+  order_id VARCHAR(64) NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id VARCHAR(64) REFERENCES products(id) ON DELETE SET NULL,
+  product_name VARCHAR(255) NOT NULL,
+  product_image TEXT NOT NULL,
+  variant_name VARCHAR(255),
+  price NUMERIC(10, 2) NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 9. PAYMENTS TABLE
+CREATE TABLE IF NOT EXISTS payments (
+  id VARCHAR(64) PRIMARY KEY,
+  order_id VARCHAR(64) NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  transaction_id VARCHAR(255) NOT NULL,
+  amount NUMERIC(10, 2) NOT NULL,
+  currency VARCHAR(10) DEFAULT 'USD',
+  payment_method VARCHAR(50) NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  metadata JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 10. DISCOUNTS & COUPONS TABLE
+CREATE TABLE IF NOT EXISTS coupons (
+  id VARCHAR(64) PRIMARY KEY,
+  code VARCHAR(50) UNIQUE NOT NULL,
+  discount_type VARCHAR(20) NOT NULL,
+  discount_value NUMERIC(10, 2) NOT NULL,
+  min_order_value NUMERIC(10, 2) DEFAULT 0.00,
+  description TEXT,
+  expiry_date TIMESTAMP WITH TIME ZONE,
+  active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 11. REVIEWS TABLE
+CREATE TABLE IF NOT EXISTS reviews (
+  id VARCHAR(64) PRIMARY KEY,
+  product_id VARCHAR(64) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  author_name VARCHAR(255) NOT NULL,
+  rating INT CHECK (rating >= 1 AND rating <= 5),
+  title VARCHAR(255) NOT NULL,
+  comment TEXT NOT NULL,
+  verified_purchase BOOLEAN DEFAULT FALSE,
+  helpful_count INT DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 12. WISHLISTS TABLE
+CREATE TABLE IF NOT EXISTS wishlists (
+  id VARCHAR(64) PRIMARY KEY,
+  customer_id VARCHAR(64) NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  product_id VARCHAR(64) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(customer_id, product_id)
+);
+
+-- 13. SHIPPING METHODS TABLE
+CREATE TABLE IF NOT EXISTS shipping_methods (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  fee NUMERIC(10, 2) NOT NULL,
+  estimated_days VARCHAR(50) NOT NULL,
+  min_order_for_free NUMERIC(10, 2)
+);
+
+-- 14. ADMIN USERS TABLE
+CREATE TABLE IF NOT EXISTS admin_users (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'Store Manager',
+  password_hash TEXT NOT NULL,
+  last_active TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+`;

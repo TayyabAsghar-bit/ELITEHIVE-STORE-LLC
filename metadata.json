@@ -1,0 +1,6 @@
+{
+  "name": "ELITEHIVE STORE",
+  "description": "Modern, product-first ecommerce platform featuring curated lifestyle, tech, home, travel, and personal accessories with seamless shopping, cart, checkout, and order tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
